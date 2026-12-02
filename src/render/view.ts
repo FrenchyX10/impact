@@ -108,15 +108,15 @@ export class View {
         }
       `,
     });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 20), this.skyMat);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(380, 24, 16), this.skyMat);
     this.sky.frustumCulled = false;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.bias = -0.00025;
-    this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 140;
-    const span = 36;
+    this.sun.shadow.camera.far = 80;
+    const span = 16;
     this.sun.shadow.camera.left = -span;
     this.sun.shadow.camera.right = span;
     this.sun.shadow.camera.top = span;
@@ -149,9 +149,11 @@ export class View {
     if (this.backend === 'webgl') {
       this.renderer = new THREE.WebGLRenderer({
         canvas,
-        antialias: preset.antialias,
+        antialias: false,
         powerPreference: 'high-performance',
         stencil: false,
+        depth: true,
+        alpha: false,
       });
     }
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -169,26 +171,48 @@ export class View {
 
   applyPreset(preset: QualityPreset): void {
     this.preset = preset;
-    this.sun.castShadow = preset.shadow > 0;
-    this.sun.shadow.mapSize.set(preset.shadow, preset.shadow);
+    const shadows = preset.shadow > 0;
+    const was = this.renderer.shadowMap.enabled;
+    this.renderer.shadowMap.enabled = shadows;
+    this.renderer.shadowMap.type = preset.shadowSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.sun.castShadow = shadows;
+    const size = Math.max(256, preset.shadow);
+    if (this.sun.shadow.map && this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.map.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.sun.shadow.mapSize.set(size, size);
+    if (was !== shadows) {
+      this.scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of list) if (material) material.needsUpdate = true;
+      });
+    }
     this.rebuildComposer();
+    this.resize();
   }
 
   resize(): void {
     const canvas = this.renderer.domElement;
     const width = canvas.clientWidth || window.innerWidth;
     const height = canvas.clientHeight || window.innerHeight;
-    const ratio = Math.min(window.devicePixelRatio || 1, this.preset.pixelRatio);
+    let ratio = Math.min(window.devicePixelRatio || 1, this.preset.pixelRatio);
+    const longest = Math.max(width, height) * ratio;
+    if (longest > this.preset.maxEdge) ratio *= this.preset.maxEdge / longest;
+    ratio = Math.max(0.5, Math.round(ratio * 100) / 100);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
-    this.composer?.setSize(width, height);
-    this.composer?.setPixelRatio(ratio);
-    this.fxaa?.uniforms.resolution.value.set(1 / (width * ratio), 1 / (height * ratio));
-    if (this.ssao) {
-      this.ssao.setSize(width, height);
-    }
+    this.composer?.setPixelRatio(1);
+    this.composer?.setSize(width * ratio, height * ratio);
+    const drawW = Math.max(1, Math.floor(width * ratio));
+    const drawH = Math.max(1, Math.floor(height * ratio));
+    this.fxaa?.uniforms.resolution.value.set(1 / drawW, 1 / drawH);
+    if (this.bloom) this.bloom.setSize(drawW, drawH);
+    if (this.ssao) this.ssao.setSize(Math.max(1, Math.floor(drawW / 2)), Math.max(1, Math.floor(drawH / 2)));
   }
 
   atmosphere(atmo: Atmosphere): void {
@@ -219,6 +243,7 @@ export class View {
   }
 
   private rebuildComposer(): void {
+    this.composer?.dispose();
     this.composer = null;
     this.bloom = null;
     this.fxaa = null;
@@ -228,15 +253,15 @@ export class View {
     const composer = new EffectComposer(this.renderer);
     composer.addPass(new RenderPass(this.scene, this.camera));
     if (this.preset.ssao) {
-      const pass = new SSAOPass(this.scene, this.camera, window.innerWidth, window.innerHeight);
-      pass.kernelRadius = 12;
+      const pass = new SSAOPass(this.scene, this.camera, 512, 512);
+      pass.kernelRadius = 8;
       pass.minDistance = 0.002;
-      pass.maxDistance = 0.18;
+      pass.maxDistance = 0.12;
       this.ssao = pass;
       composer.addPass(pass);
     }
     if (this.preset.bloom) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), this.preset.bloomStrength, 0.42, 0.86);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 256), this.preset.bloomStrength, 0.28, 0.92);
       composer.addPass(this.bloom);
     }
     if (this.preset.fxaa) {

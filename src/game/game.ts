@@ -509,6 +509,9 @@ export class Game {
     this.propCredits = 0;
     this.playAcc = 0;
     this.simFault = false;
+    this.warm = 0;
+    this.bad = 0;
+    this.good = 0;
     this.slot = 0;
     this.cam = 'first';
     this.paused = false;
@@ -750,18 +753,18 @@ export class Game {
     if (!this.mats) return;
     this.mats.transmission = transmission;
     this.mats.glass.transmission = transmission ? 0.92 : 0;
-    this.mats.glass.opacity = transmission ? 1 : 0.28;
+    this.mats.glass.opacity = transmission ? 1 : 0.46;
     this.mats.glass.needsUpdate = true;
   }
 
   private adapt(ms: number): void {
     if (this.save.settings.quality !== 'auto') return;
-    this.frameAvg = this.frameAvg * 0.9 + ms * 0.1;
-    if (this.warm < 150) {
+    this.frameAvg = this.frameAvg * 0.85 + ms * 0.15;
+    if (this.warm < 40) {
       this.warm += 1;
       return;
     }
-    if (this.frameAvg > 38) {
+    if (this.frameAvg > 20) {
       this.bad += 1;
       this.good = 0;
     } else if (this.frameAvg < 14) {
@@ -771,12 +774,12 @@ export class Game {
       this.bad = 0;
       this.good = 0;
     }
-    if (this.bad > 90) {
+    if (this.bad > 12) {
       this.bad = 0;
       const next = stepPreset(this.live, -1);
       if (next !== this.live) this.applyQuality(next);
     }
-    if (this.good > 450) {
+    if (this.good > 180) {
       this.good = 0;
       const next = stepPreset(this.live, 1);
       const order: QualityName[] = ['low', 'medium', 'high', 'ultra'];

@@ -10,7 +10,9 @@ export interface HardwareInfo {
 export interface QualityPreset {
   name: QualityName;
   pixelRatio: number;
+  maxEdge: number;
   shadow: number;
+  shadowSoft: boolean;
   bloom: boolean;
   bloomStrength: number;
   ssao: boolean;
@@ -28,25 +30,48 @@ export interface QualityPreset {
 export const PRESETS: Record<QualityName, QualityPreset> = {
   low: {
     name: 'low',
-    pixelRatio: 0.7,
-    shadow: 512,
+    pixelRatio: 0.75,
+    maxEdge: 1280,
+    shadow: 0,
+    shadowSoft: false,
     bloom: false,
     bloomStrength: 0,
     ssao: false,
     fxaa: false,
     antialias: false,
-    maxDebris: 24,
-    maxRobots: 8,
-    maxProjectiles: 24,
+    maxDebris: 16,
+    maxRobots: 6,
+    maxProjectiles: 16,
     textureSize: 256,
     pointLights: 1,
     transmission: false,
-    physicsHz: 45,
+    physicsHz: 30,
   },
   medium: {
     name: 'medium',
-    pixelRatio: 1,
+    pixelRatio: 0.9,
+    maxEdge: 1600,
     shadow: 1024,
+    shadowSoft: false,
+    bloom: false,
+    bloomStrength: 0,
+    ssao: false,
+    fxaa: false,
+    antialias: false,
+    maxDebris: 32,
+    maxRobots: 8,
+    maxProjectiles: 28,
+    textureSize: 256,
+    pointLights: 2,
+    transmission: false,
+    physicsHz: 45,
+  },
+  high: {
+    name: 'high',
+    pixelRatio: 1,
+    maxEdge: 1920,
+    shadow: 1024,
+    shadowSoft: false,
     bloom: true,
     bloomStrength: 0.22,
     ssao: false,
@@ -60,60 +85,53 @@ export const PRESETS: Record<QualityName, QualityPreset> = {
     transmission: false,
     physicsHz: 60,
   },
-  high: {
-    name: 'high',
-    pixelRatio: 1.25,
-    shadow: 2048,
-    bloom: true,
-    bloomStrength: 0.32,
-    ssao: false,
-    fxaa: true,
-    antialias: true,
-    maxDebris: 72,
-    maxRobots: 16,
-    maxProjectiles: 56,
-    textureSize: 512,
-    pointLights: 4,
-    transmission: true,
-    physicsHz: 60,
-  },
   ultra: {
     name: 'ultra',
-    pixelRatio: 1.5,
+    pixelRatio: 1.15,
+    maxEdge: 2200,
     shadow: 2048,
+    shadowSoft: true,
     bloom: true,
-    bloomStrength: 0.4,
-    ssao: true,
+    bloomStrength: 0.28,
+    ssao: false,
     fxaa: true,
-    antialias: true,
-    maxDebris: 100,
-    maxRobots: 20,
-    maxProjectiles: 72,
-    textureSize: 1024,
-    pointLights: 6,
-    transmission: true,
+    antialias: false,
+    maxDebris: 72,
+    maxRobots: 14,
+    maxProjectiles: 48,
+    textureSize: 512,
+    pointLights: 4,
+    transmission: false,
     physicsHz: 60,
   },
 };
 
 const ORDER: QualityName[] = ['low', 'medium', 'high', 'ultra'];
 
+function gpuTier(gpu: string): 'software' | 'weak' | 'mid' | 'strong' | 'unknown' {
+  const name = gpu.toLowerCase();
+  if (/swiftshader|llvmpipe|microsoft basic/.test(name)) return 'software';
+  if (/rtx|rx 7|rx 6|rx 5|arc a7|apple m[1-9]/.test(name)) return 'strong';
+  if (/gtx|radeon|adreno [78]/.test(name)) return 'mid';
+  if (/hd graphics|uhd|iris|intel|mali|powervr|adreno|apple gpu/.test(name)) return 'weak';
+  return 'unknown';
+}
+
 export function scoreHardware(info: HardwareInfo): number {
-  let score = 0;
-  score += Math.min(info.memory, 16) * 4;
-  score += Math.min(info.cores, 16) * 3;
-  if (info.coarse) score -= 18;
-  const gpu = info.gpu.toLowerCase();
-  if (/rtx|rx 7|rx 6|apple m|m1 pro|m2|m3|m4/.test(gpu)) score += 30;
-  else if (/gtx|iris xe|radeon|adreno [67]|mali-g7|mali-g8/.test(gpu)) score += 12;
-  else if (/intel|uhd|hd graphics|mali|adreno|powervr|swiftshader|llvmpipe/.test(gpu)) score -= 16;
+  const tier = gpuTier(info.gpu);
+  let score = Math.min(info.memory, 8) * 3 + Math.min(info.cores, 8) * 2;
+  if (info.coarse) score -= 12;
+  if (tier === 'strong') score += 40;
+  else if (tier === 'mid') score += 16;
+  else if (tier === 'weak' || tier === 'software') score -= 16;
   return score;
 }
 
 export function presetFromScore(score: number, coarse: boolean): QualityName {
-  if (score >= 78 && !coarse) return 'ultra';
-  if (score >= 55) return 'high';
-  if (score >= 34) return 'medium';
+  if (coarse) return score >= 34 ? 'medium' : 'low';
+  if (score >= 64) return 'ultra';
+  if (score >= 42) return 'high';
+  if (score >= 18) return 'medium';
   return 'low';
 }
 
@@ -140,5 +158,6 @@ export function readHardware(): HardwareInfo {
 }
 
 export function detectQuality(info = readHardware()): QualityName {
+  if (gpuTier(info.gpu) === 'software') return 'low';
   return presetFromScore(scoreHardware(info), info.coarse);
 }

@@ -130,7 +130,12 @@ describe('quality', () => {
     expect(presetFromScore(phone, true)).not.toBe('ultra');
     expect(['high', 'ultra']).toContain(presetFromScore(desk, false));
     expect(PRESETS.low.pixelRatio).toBeLessThan(PRESETS.high.pixelRatio);
+    expect(PRESETS.low.maxEdge).toBeLessThan(PRESETS.ultra.maxEdge);
     expect(PRESETS.low.maxDebris).toBeLessThan(PRESETS.ultra.maxDebris);
+    expect(PRESETS.ultra.ssao).toBe(false);
+    expect(PRESETS.ultra.transmission).toBe(false);
     expect(detectQuality({ memory: 32, cores: 16, gpu: 'rtx 4090', coarse: false })).toBe('ultra');
+    expect(['low', 'medium']).toContain(detectQuality({ memory: 16, cores: 16, gpu: 'Intel(R) Iris(R) Xe Graphics', coarse: false }));
+    expect(detectQuality({ memory: 16, cores: 8, gpu: 'Google SwiftShader', coarse: false })).toBe('low');
   });
 });

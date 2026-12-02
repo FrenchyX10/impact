@@ -84,6 +84,10 @@ export class Shell {
   private readonly fps: HTMLElement;
   private readonly cross: HTMLElement;
   private key = '';
+  private hudWeapon = '';
+  private hudObjective = '';
+  private hudPrompt = '';
+  private hudFps = '';
   private pending: ((value: boolean) => void) | null = null;
   private input: Input | null = null;
 
@@ -252,17 +256,33 @@ export class Shell {
 
   paintHud(model: HudModel): void {
     this.hud.hidden = !model.playing;
-    this.hp.style.width = `${Math.max(0, Math.min(100, model.hp))}%`;
-    this.energy.style.width = `${Math.max(0, Math.min(100, model.energy))}%`;
-    this.weapon.innerHTML = `<b style="color:${esc(model.rarity)}">${esc(model.weapon)}</b>`;
-    this.objective.textContent = model.objective;
+    const hp = `${Math.max(0, Math.min(100, model.hp))}%`;
+    const energy = `${Math.max(0, Math.min(100, model.energy))}%`;
+    if (this.hp.style.width !== hp) this.hp.style.width = hp;
+    if (this.energy.style.width !== energy) this.energy.style.width = energy;
+    const weapon = `${model.rarity}|${model.weapon}`;
+    if (weapon !== this.hudWeapon) {
+      this.hudWeapon = weapon;
+      this.weapon.innerHTML = `<b style="color:${esc(model.rarity)}">${esc(model.weapon)}</b>`;
+    }
+    if (model.objective !== this.hudObjective) {
+      this.hudObjective = model.objective;
+      this.objective.textContent = model.objective;
+    }
     this.prompt.hidden = !model.prompt;
-    this.prompt.textContent = model.prompt;
+    if (model.prompt !== this.hudPrompt) {
+      this.hudPrompt = model.prompt;
+      this.prompt.textContent = model.prompt;
+    }
     this.fps.hidden = !model.showFps;
-    this.fps.textContent = model.fps;
-    this.cross.dataset.shape = model.shape;
-    this.cross.style.color = model.color;
-    this.cross.style.opacity = String(model.opacity);
+    if (model.fps !== this.hudFps) {
+      this.hudFps = model.fps;
+      this.fps.textContent = model.fps;
+    }
+    if (this.cross.dataset.shape !== model.shape) this.cross.dataset.shape = model.shape;
+    if (this.cross.style.color !== model.color) this.cross.style.color = model.color;
+    const opacity = String(model.opacity);
+    if (this.cross.style.opacity !== opacity) this.cross.style.opacity = opacity;
     this.cross.style.setProperty('--gap', `${6 + model.spread * 220}px`);
     this.cross.style.scale = String(model.size);
   }

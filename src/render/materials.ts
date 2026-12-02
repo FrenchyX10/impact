@@ -43,7 +43,7 @@ export class Materials {
       transmission: transmission ? 0.92 : 0,
       thickness: 0.08,
       transparent: true,
-      opacity: transmission ? 1 : 0.28,
+      opacity: transmission ? 1 : 0.46,
       envMapIntensity: 1.2,
       ior: 1.45,
       side: THREE.DoubleSide,

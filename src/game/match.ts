@@ -342,11 +342,12 @@ export class Match {
     const step = 1 / this.limits.physicsHz;
     this.world.timestep = step;
     let guard = 0;
-    while (this.acc >= step && guard < 5) {
+    while (this.acc >= step && guard < 2) {
       this.tick(step);
       this.acc -= step;
       guard += 1;
     }
+    if (guard === 2) this.acc = 0;
   }
 
   beginReplay(): void {
